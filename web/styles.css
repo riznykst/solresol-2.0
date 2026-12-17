@@ -14,8 +14,8 @@
   --green: #70f1bd;
   --red: #ff8a80;
   --violet: #b6a0ff;
-  --font-display: "Bahnschrift", "Aptos Display", "Segoe UI", system-ui, sans-serif;
-  --font-body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  --font-display: "Bahnschrift", "Aptos Display", "Segoe UI", "Yu Gothic UI", "Hiragino Sans", system-ui, sans-serif;
+  --font-body: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
   --font-mono: "Cascadia Code", "JetBrains Mono", "SFMono-Regular", Consolas, monospace;
   --radius: 22px;
 }
@@ -202,11 +202,42 @@ body[data-playing="true"] .brand-mark i:nth-child(5) { animation-delay: 0.3s; }
   font-style: normal;
 }
 
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
 .hero-meta {
   display: flex;
   align-items: center;
   gap: 14px;
   min-width: 0;
+}
+
+.language-switch {
+  flex: 0 0 auto;
+}
+
+.language-switch .select-wrap {
+  display: inline-block;
+}
+
+.language-switch select {
+  width: auto;
+  min-width: 54px;
+  padding: 7px 25px 7px 11px;
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  line-height: 1;
+}
+
+.language-switch .select-wrap::after {
+  right: 10px;
+  font-size: 11px;
 }
 
 .status-pill {
@@ -1448,6 +1479,43 @@ input[type="range"]:focus-visible {
   .token-meaning {
     font-size: 8px;
     letter-spacing: 0.09em;
+  }
+}
+
+@media (max-width: 360px) {
+  .hero {
+    gap: 10px;
+  }
+
+  .brand {
+    gap: 10px;
+  }
+
+  .brand-mark {
+    width: 42px;
+    height: 42px;
+    padding: 9px 7px;
+  }
+
+  .brand-title {
+    font-size: 21px;
+    letter-spacing: 0.05em;
+    white-space: nowrap;
+  }
+
+  .brand-kicker {
+    font-size: 8px;
+    letter-spacing: 0.11em;
+  }
+
+  .hero-actions {
+    gap: 8px;
+  }
+
+  .language-switch select {
+    min-width: 48px;
+    padding: 6px 22px 6px 9px;
+    font-size: 10px;
   }
 }
 

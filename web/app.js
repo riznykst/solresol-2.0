@@ -1,20 +1,9 @@
 (() => {
   "use strict";
 
-  const CHORD_LABELS = {
-    none: "Одна нота",
-    fifth: "Квинта",
-    octave: "Октава",
-    triad: "Трезвучие",
-  };
-
-  const DURATION_LABELS_RU = {
-    "=": "целая",
-    "-": "половинная",
-    ".": "четверть",
-    ",": "восьмая",
-    "'": "шестнадцатая",
-  };
+  const I18N = window.SOLRESOL_I18N;
+  const DEFAULT_LANGUAGE = I18N.defaultLanguage;
+  const LANGUAGE_STORAGE_KEY = "solresol.language";
 
   const DURATION_FRACTIONS = {
     "=": "1",
@@ -37,17 +26,11 @@
 
   const DEFAULT_TEMPO = 120;
   const TOAST_DURATION = 3400;
-  const numberOne = new Intl.NumberFormat("ru-RU", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
-  const numberTwo = new Intl.NumberFormat("ru-RU", {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
 
   const dom = {};
   const state = {
+    language: DEFAULT_LANGUAGE,
+    formatters: null,
     meta: null,
     sequence: [],
     tempo: DEFAULT_TEMPO,
@@ -60,6 +43,10 @@
     activeIndex: -1,
     exporting: false,
     uploading: false,
+    status: { key: "status.loading", params: {} },
+    uploadStatus: null,
+    toast: null,
+    importInfo: null,
   };
 
   let toastTimer = 0;
@@ -102,11 +89,165 @@
     dom.commandsPanel = document.getElementById("commandsPanel");
     dom.commandList = document.getElementById("commandList");
     dom.commandCount = document.getElementById("commandCount");
+    dom.languageSelect = document.getElementById("languageSelect");
     dom.toast = document.getElementById("toast");
+  }
+
+  // ------------------------------------------------------------------------
+  // Localization
+  // ------------------------------------------------------------------------
+
+  function currentPack() {
+    return I18N.translations[state.language] ||
+      I18N.translations[DEFAULT_LANGUAGE];
+  }
+
+  function t(key, params = {}) {
+    const pack = currentPack();
+    let text = pack.strings[key];
+    if (text === undefined) {
+      const fallback = I18N.translations[DEFAULT_LANGUAGE].strings[key];
+      text = fallback !== undefined ? fallback : key;
+    }
+    return String(text).replace(/\{(\w+)\}/g, (match, name) => {
+      if (
+        !Object.prototype.hasOwnProperty.call(params, name) ||
+        params[name] === undefined
+      ) {
+        return match;
+      }
+      return String(params[name]);
+    });
+  }
+
+  function loadLanguagePreference() {
+    let language = null;
+    try {
+      language = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
+    } catch (error) {
+      language = null;
+    }
+    if (language && I18N.translations[language]) {
+      return language;
+    }
+    return DEFAULT_LANGUAGE;
+  }
+
+  function saveLanguagePreference(language) {
+    try {
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
+    } catch (error) {
+      // Local storage can be unavailable in private browsing; not fatal.
+    }
+  }
+
+  function updateFormatters() {
+    const locale = currentPack().locale || "en-US";
+    state.formatters = {
+      one: new Intl.NumberFormat(locale, {
+        minimumFractionDigits: 1,
+        maximumFractionDigits: 1,
+      }),
+      two: new Intl.NumberFormat(locale, {
+        minimumFractionDigits: 2,
+        maximumFractionDigits: 2,
+      }),
+      integer: new Intl.NumberFormat(locale, {
+        maximumFractionDigits: 0,
+      }),
+    };
+  }
+
+  function applyStaticTranslations() {
+    for (const element of document.querySelectorAll("[data-i18n]")) {
+      const key = element.getAttribute("data-i18n");
+      if (key) {
+        element.textContent = t(key);
+      }
+    }
+    for (const element of document.querySelectorAll("[data-i18n-aria-label]")) {
+      const key = element.getAttribute("data-i18n-aria-label");
+      if (key) {
+        element.setAttribute("aria-label", t(key));
+      }
+    }
+    for (const element of document.querySelectorAll("[data-i18n-title]")) {
+      const key = element.getAttribute("data-i18n-title");
+      if (key) {
+        element.setAttribute("title", t(key));
+      }
+    }
+
+    document.title = t("meta.title");
+    const description = document.querySelector('meta[name="description"]');
+    if (description) {
+      description.setAttribute("content", t("meta.description"));
+    }
+  }
+
+  function applyLanguageChrome() {
+    updateFormatters();
+    dom.languageSelect.value = state.language;
+    document.documentElement.lang = state.language;
+    applyStaticTranslations();
+  }
+
+  function renderNowPlaying() {
+    dom.nowPlaying.textContent = t(state.status.key, state.status.params);
+  }
+
+  function setNowPlaying(key, params = {}) {
+    state.status = { key, params };
+    renderNowPlaying();
+  }
+
+  async function changeLanguage(language) {
+    if (!I18N.translations[language] || language === state.language) {
+      return;
+    }
+
+    const wasPlaying = state.isPlaying;
+    state.language = language;
+    saveLanguagePreference(language);
+    stopPlayback();
+    stopPreview();
+    applyLanguageChrome();
+
+    if (wasPlaying) {
+      setProgress(0);
+      setNowPlaying("status.ready");
+    }
+
+    if (!state.meta) {
+      renderNowPlaying();
+      return;
+    }
+
+    populateChordSelect();
+    buildPad();
+    renderSequence();
+    if (state.importInfo) {
+      renderImportMeta(
+        state.importInfo.fileName,
+        state.importInfo.payload,
+      );
+    }
+    renderNowPlaying();
+    renderUploadStatus();
+    renderToast();
+    updateSequenceStats();
+  }
+
+  function handleLanguageChange() {
+    changeLanguage(dom.languageSelect.value);
   }
 
   async function init() {
     document.body.dataset.ready = "false";
+    state.language = loadLanguagePreference();
+    applyLanguageChrome();
+    updateSequenceStats();
+    renderNowPlaying();
 
     try {
       const meta = await fetchJson("/api/metadata");
@@ -123,12 +264,17 @@
         make(
           "span",
           "pad-loading",
-          "Не удалось подключиться к локальному серверу. Запустите python web_player.py и обновите страницу.",
+          t("pad.loadError"),
         ),
       );
-      setNowPlaying("Сервер недоступен");
+      setNowPlaying("status.serverUnavailable");
       document.body.dataset.ready = "error";
-      showToast("Не удалось загрузить интерфейс: " + error.message, "error", 6000);
+      showToast(
+        "toast.interfaceLoadFailed",
+        "error",
+        { message: error.message },
+        6000,
+      );
     }
   }
 
@@ -146,17 +292,20 @@
     dom.tempoSlider.value = String(state.tempo);
     dom.tempoValue.textContent = String(state.tempo);
 
+    state.chordMode = state.meta.chordModes.includes("none")
+      ? "none"
+      : state.meta.chordModes[0] || "none";
+    populateChordSelect();
+  }
+
+  function populateChordSelect() {
     dom.chordSelect.replaceChildren();
     for (const mode of state.meta.chordModes) {
       const option = document.createElement("option");
       option.value = mode;
-      option.textContent = CHORD_LABELS[mode] || mode;
+      option.textContent = chordLabel(mode);
       dom.chordSelect.append(option);
     }
-
-    state.chordMode = state.meta.chordModes.includes("none")
-      ? "none"
-      : state.meta.chordModes[0] || "none";
     dom.chordSelect.value = state.chordMode;
   }
 
@@ -170,6 +319,7 @@
 
     dom.tempoSlider.addEventListener("input", handleTempoInput);
     dom.chordSelect.addEventListener("change", handleChordChange);
+    dom.languageSelect.addEventListener("change", handleLanguageChange);
 
     dom.dropZone.addEventListener("click", (event) => {
       // The hidden input lives inside the drop zone. Ignore the synthetic
@@ -223,7 +373,7 @@
         }
         event.preventDefault();
         if (eventName === "drop" && !dom.dropZone.contains(event.target)) {
-          showToast("Перетащите .mid в блок «Загрузить .mid».", "info");
+          showToast("toast.dropHint", "info");
         }
       });
     }
@@ -259,33 +409,71 @@
     return NOTE_COLORS[note] || "124, 232, 255";
   }
 
-  function plural(count, one, few, many) {
-    const mod10 = count % 10;
-    const mod100 = count % 100;
-    if (mod10 === 1 && mod100 !== 11) {
-      return one;
+  function pluralWord(count, key) {
+    const forms = currentPack().plurals[key];
+    if (!Array.isArray(forms) || forms.length === 0) {
+      return "";
     }
-    if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) {
-      return few;
+
+    if (state.language === "ru") {
+      const mod10 = count % 10;
+      const mod100 = count % 100;
+      if (mod10 === 1 && mod100 !== 11) {
+        return forms[0];
+      }
+      if (
+        mod10 >= 2 &&
+        mod10 <= 4 &&
+        (mod100 < 10 || mod100 >= 20)
+      ) {
+        return forms[1] || forms[0];
+      }
+      return forms[2] || forms[0];
     }
-    return many;
+
+    if (state.language === "en" || state.language === "de") {
+      return count === 1 ? forms[0] : (forms[1] || forms[0]);
+    }
+
+    return forms[0];
   }
 
   function formatBeats(beats) {
     const value = Number(beats);
-    return Number.isFinite(value) ? numberOne.format(value) : "—";
+    if (!Number.isFinite(value)) {
+      return "—";
+    }
+    return state.formatters
+      ? state.formatters.one.format(value)
+      : value.toFixed(1);
   }
 
   function formatSeconds(seconds) {
     const value = Number(seconds);
-    return Number.isFinite(value) ? numberTwo.format(value) : "—";
+    if (!Number.isFinite(value)) {
+      return "—";
+    }
+    return state.formatters
+      ? state.formatters.two.format(value)
+      : value.toFixed(2);
+  }
+
+  function formatInteger(value) {
+    const number = Number(value);
+    if (!Number.isFinite(number)) {
+      return "—";
+    }
+    return state.formatters
+      ? state.formatters.integer.format(number)
+      : String(Math.round(number));
   }
 
   function chordLabel(mode) {
-    if (mode === "mixed") {
-      return "смешанный";
-    }
-    return CHORD_LABELS[mode] || mode || "—";
+    return currentPack().chords[mode] || mode || "—";
+  }
+
+  function durationLabelFor(marker) {
+    return currentPack().durations[marker] || marker;
   }
 
   async function fetchJson(url, options = {}) {
@@ -330,7 +518,7 @@
 
     for (const duration of meta.durations) {
       const header = make("div", "pad-col");
-      header.title = `${duration.marker} — ${DURATION_LABELS_RU[duration.marker] || duration.name}`;
+      header.title = `${duration.marker} — ${durationLabelFor(duration.marker)}`;
       header.append(
         make("span", "pad-col-symbol", duration.marker),
         make(
@@ -372,7 +560,7 @@
         button.dataset.note = token.note;
         button.dataset.duration = token.dur;
         button.style.setProperty("--note-rgb", rgb);
-        const label = `${token.raw} — ${token.meaning} · ${DURATION_LABELS_RU[token.dur] || token.durName}`;
+        const label = `${token.raw} — ${token.meaning} · ${durationLabelFor(token.dur)}`;
         button.title = label;
         button.setAttribute("aria-label", label);
         button.append(
@@ -405,7 +593,7 @@
         chip.style.setProperty("--note-rgb", getNoteRgb(token.note));
         chip.title = `${token.raw} — ${token.meaning}`;
       } else {
-        chip.title = `Пауза · ${formatBeats(token.beats)}`;
+        chip.title = t("rest.title", { beats: formatBeats(token.beats) });
       }
 
       const body = make("div", "token-body");
@@ -414,7 +602,7 @@
 
       if (token.isRest) {
         symbol.textContent = "·";
-        meaning.textContent = "пауза";
+        meaning.textContent = t("rest.chip");
       } else {
         symbol.textContent = token.raw;
         meaning.textContent = token.meaning;
@@ -423,10 +611,10 @@
 
       const remove = make("button", "token-remove", "×");
       remove.type = "button";
-      const label = token.isRest
-        ? `пауза ${formatBeats(token.beats)}`
+      const itemLabel = token.isRest
+        ? `${t("rest.chip")} ${formatBeats(token.beats)}`
         : `${token.raw} ${token.meaning}`;
-      remove.setAttribute("aria-label", `Удалить ${label}`);
+      remove.setAttribute("aria-label", t("remove.item", { item: itemLabel }));
       remove.addEventListener("click", () => removeTokenAt(index));
 
       chip.append(body, remove);
@@ -451,11 +639,13 @@
     );
     const seconds = totalBeats * 60 / state.tempo;
 
-    dom.noteCount.textContent = String(notes.length);
-    dom.noteUnit.textContent = plural(notes.length, "нота", "ноты", "нот");
-    dom.restCount.textContent = String(rests.length);
-    dom.restUnit.textContent = plural(rests.length, "пауза", "паузы", "пауз");
-    dom.durationLabel.textContent = numberOne.format(seconds);
+    dom.noteCount.textContent = formatInteger(notes.length);
+    dom.noteUnit.textContent = pluralWord(notes.length, "notes");
+    dom.restCount.textContent = formatInteger(rests.length);
+    dom.restUnit.textContent = pluralWord(rests.length, "rests");
+    dom.durationLabel.textContent = state.formatters
+      ? state.formatters.one.format(seconds)
+      : seconds.toFixed(1);
 
     updateTransport();
   }
@@ -467,10 +657,6 @@
     dom.exportBtn.disabled = !hasNotes || state.exporting;
     dom.clearBtn.disabled = state.sequence.length === 0;
     document.body.dataset.playing = state.isPlaying ? "true" : "false";
-  }
-
-  function setNowPlaying(text) {
-    dom.nowPlaying.textContent = text;
   }
 
   function setProgress(progress) {
@@ -506,26 +692,53 @@
     state.activeIndex = index;
   }
 
-  function showToast(message, kind = "info", duration = TOAST_DURATION) {
+  function renderToast() {
+    if (!state.toast) {
+      return;
+    }
+    dom.toast.textContent = t(state.toast.key, state.toast.params);
+    dom.toast.dataset.kind = state.toast.kind;
+  }
+
+  function showToast(
+    key,
+    kind = "info",
+    params = {},
+    duration = TOAST_DURATION,
+  ) {
     window.clearTimeout(toastTimer);
-    dom.toast.textContent = message;
-    dom.toast.dataset.kind = kind;
+    state.toast = { key, kind, params, visible: true };
+    renderToast();
     dom.toast.classList.add("is-visible");
     toastTimer = window.setTimeout(() => {
+      if (state.toast) {
+        state.toast.visible = false;
+      }
       dom.toast.classList.remove("is-visible");
     }, duration);
   }
 
-  function setUploadStatus(text, kind) {
-    if (!text) {
+  function renderUploadStatus() {
+    const status = state.uploadStatus;
+    if (!status) {
       dom.uploadStatus.hidden = true;
       dom.uploadStatus.className = "upload-status";
       dom.uploadStatus.textContent = "";
       return;
     }
     dom.uploadStatus.hidden = false;
-    dom.uploadStatus.className = "upload-status is-" + kind;
-    dom.uploadStatus.textContent = text;
+    dom.uploadStatus.className = "upload-status is-" + status.kind;
+    dom.uploadStatus.textContent = t(status.key, status.params);
+  }
+
+  function showUploadStatus(key, kind, params = {}) {
+    state.uploadStatus = { key, kind, params };
+    renderUploadStatus();
+  }
+
+  function hideUploadStatus() {
+    state.uploadStatus = null;
+    renderUploadStatus();
   }
 
   // ------------------------------------------------------------------------
@@ -540,7 +753,7 @@
     state.sequence.push(copyToken(token));
     renderSequence();
     setProgress(0);
-    setNowPlaying("Буфер изменён — готово к запуску");
+    setNowPlaying("status.bufferChanged");
     scrollSequenceToEnd();
     previewToken(token);
   }
@@ -560,7 +773,7 @@
     });
     renderSequence();
     setProgress(0);
-    setNowPlaying("Буфер изменён — готово к запуску");
+    setNowPlaying("status.bufferChanged");
     scrollSequenceToEnd();
   }
 
@@ -573,7 +786,7 @@
     state.sequence.splice(index, 1);
     renderSequence();
     setProgress(0);
-    setNowPlaying("Буфер изменён — готово к запуску");
+    setNowPlaying("status.bufferChanged");
   }
 
   function loadDemo(options = {}) {
@@ -589,9 +802,9 @@
     dom.sequenceView.scrollTop = 0;
     renderSequence();
     setProgress(0);
-    setNowPlaying("Демо загружено — нажмите «Запустить»");
+    setNowPlaying("status.demoLoaded");
     if (!options.silent) {
-      showToast("Демо-последовательность загружена", "success");
+      showToast("toast.demoLoaded", "success");
     }
   }
 
@@ -601,13 +814,12 @@
     state.sequence = [];
     renderSequence();
     setProgress(0);
-    setNowPlaying("Буфер очищен — добавьте ноты или загрузите .mid");
+    setNowPlaying("status.bufferCleared");
   }
 
   function resetImportDisplay() {
-    dom.uploadStatus.hidden = true;
-    dom.uploadStatus.className = "upload-status";
-    dom.uploadStatus.textContent = "";
+    hideUploadStatus();
+    state.importInfo = null;
     dom.importMeta.hidden = true;
     dom.importMeta.replaceChildren();
     dom.commandsPanel.hidden = true;
@@ -644,7 +856,7 @@
     dom.tempoValue.textContent = String(value);
     updateSequenceStats();
     setProgress(0);
-    setNowPlaying("Темп изменён — готово к запуску");
+    setNowPlaying("status.tempoChanged");
   }
 
   function handleChordChange() {
@@ -653,7 +865,9 @@
     }
     state.chordMode = dom.chordSelect.value;
     setProgress(0);
-    setNowPlaying("Аккорд: " + chordLabel(state.chordMode));
+    setNowPlaying("status.chordChanged", {
+      chord: chordLabel(state.chordMode),
+    });
   }
 
   // ------------------------------------------------------------------------
@@ -665,7 +879,7 @@
       const AudioContextClass =
         window.AudioContext || window.webkitAudioContext;
       if (!AudioContextClass) {
-        throw new Error("Web Audio API не поддерживается этим браузером");
+        throw new Error(t("error.webAudioUnsupported"));
       }
       state.audioContext = new AudioContextClass();
     }
@@ -764,7 +978,11 @@
 
       state.preview = { master, sources, timeoutId };
     } catch (error) {
-      showToast("Не удалось воспроизвести ноту: " + error.message, "error");
+      showToast(
+        "toast.audioPreviewFailed",
+        "error",
+        { message: error.message },
+      );
     }
   }
 
@@ -807,7 +1025,7 @@
       return;
     }
     if (!state.sequence.some((token) => !token.isRest)) {
-      showToast("Добавьте хотя бы одну ноту.", "info");
+      showToast("toast.addNote", "info");
       return;
     }
 
@@ -817,7 +1035,11 @@
     try {
       ctx = ensureAudio();
     } catch (error) {
-      showToast("Не удалось запустить звук: " + error.message, "error");
+      showToast(
+        "toast.audioPlayFailed",
+        "error",
+        { message: error.message },
+      );
       return;
     }
 
@@ -868,7 +1090,11 @@
       } catch (disconnectError) {
         // ignore cleanup failure
       }
-      showToast("Не удалось запустить звук: " + error.message, "error");
+      showToast(
+        "toast.audioPlayFailed",
+        "error",
+        { message: error.message },
+      );
       return;
     }
 
@@ -894,16 +1120,13 @@
     state.activeIndex = -1;
     updateTransport();
     setProgress(0);
-    setNowPlaying("Воспроизведение…");
+    setNowPlaying("status.playing");
 
     if (ctx.state === "suspended") {
       ctx.resume().catch(() => {
         if (state.playback === playback) {
           stopPlayback({ manual: true });
-          showToast(
-            "Браузер не разрешил запуск звука. Нажмите «Запустить» ещё раз.",
-            "error",
-          );
+          showToast("toast.audioBlocked", "error");
         }
       });
     }
@@ -950,7 +1173,7 @@
     setActiveToken(-1);
     setProgress(1);
     updateTransport();
-    setNowPlaying("Передача завершена");
+    setNowPlaying("status.transmissionComplete");
 
     window.setTimeout(() => {
       try {
@@ -961,9 +1184,12 @@
     }, 300);
 
     window.setTimeout(() => {
-      if (!state.isPlaying && dom.nowPlaying.textContent === "Передача завершена") {
+      if (
+        !state.isPlaying &&
+        state.status.key === "status.transmissionComplete"
+      ) {
         setProgress(0);
-        setNowPlaying("Готово к запуску");
+        setNowPlaying("status.ready");
       }
     }, 1800);
   }
@@ -1008,7 +1234,7 @@
 
     if (options.manual) {
       setProgress(0);
-      setNowPlaying("Остановлено");
+      setNowPlaying("status.stopped");
     }
   }
 
@@ -1021,7 +1247,7 @@
       return;
     }
     if (!state.sequence.some((token) => !token.isRest)) {
-      showToast("Добавьте хотя бы одну ноту для экспорта.", "info");
+      showToast("toast.addNoteExport", "info");
       return;
     }
 
@@ -1059,9 +1285,13 @@
       link.click();
       link.remove();
       window.setTimeout(() => URL.revokeObjectURL(url), 1500);
-      showToast("MIDI-файл готов: solresol_sequence.mid", "success");
+      showToast("toast.exportReady", "success");
     } catch (error) {
-      showToast("Не удалось экспортировать MIDI: " + error.message, "error");
+      showToast(
+        "toast.exportFailed",
+        "error",
+        { message: error.message },
+      );
     } finally {
       state.exporting = false;
       updateTransport();
@@ -1080,23 +1310,31 @@
     const name = file.name || "signal.mid";
     const lowerName = name.toLowerCase();
     if (!lowerName.endsWith(".mid") && !lowerName.endsWith(".midi")) {
-      setUploadStatus("Нужен файл .mid или .midi.", "error");
-      showToast("Выберите MIDI-файл (.mid / .midi).", "error");
+      showUploadStatus("upload.extension", "error");
+      showToast("toast.chooseMidi", "error");
       dom.fileInput.value = "";
       return;
     }
 
     const maxBytes = Number(state.meta.maxUploadBytes) || 5 * 1024 * 1024;
     if (file.size === 0) {
-      setUploadStatus("Файл пустой.", "error");
-      showToast("Файл пустой.", "error");
+      showUploadStatus("upload.empty", "error");
+      showToast("toast.fileEmpty", "error");
       dom.fileInput.value = "";
       return;
     }
     if (file.size > maxBytes) {
       const megabytes = Math.round(maxBytes / (1024 * 1024));
-      setUploadStatus(`Файл больше ${megabytes} МБ.`, "error");
-      showToast(`Максимальный размер файла — ${megabytes} МБ.`, "error");
+      showUploadStatus(
+        "upload.tooLarge",
+        "error",
+        { megabytes },
+      );
+      showToast(
+        "toast.fileTooLarge",
+        "error",
+        { megabytes },
+      );
       dom.fileInput.value = "";
       return;
     }
@@ -1104,12 +1342,17 @@
     state.uploading = true;
     stopPlayback();
     stopPreview();
+    state.importInfo = null;
     dom.importMeta.hidden = true;
     dom.importMeta.replaceChildren();
     dom.commandsPanel.hidden = true;
     dom.commandList.replaceChildren();
     dom.commandCount.textContent = "0";
-    setUploadStatus(`Разбираем «${name}»…`, "loading");
+    showUploadStatus(
+      "upload.parsing",
+      "loading",
+      { filename: name },
+    );
 
     try {
       const bytes = await file.arrayBuffer();
@@ -1125,12 +1368,21 @@
 
       const payload = await response.json();
       if (!payload || !Array.isArray(payload.tokens)) {
-        throw new Error("Сервер вернул неожиданный ответ");
+        throw new Error(t("upload.unexpected"));
       }
       applyImportedMidi(name, payload);
     } catch (error) {
-      setUploadStatus(`Не удалось разобрать MIDI: ${error.message}`, "error");
-      showToast("Импорт MIDI не удался: " + error.message, "error", 5200);
+      showUploadStatus(
+        "upload.error",
+        "error",
+        { message: error.message },
+      );
+      showToast(
+        "toast.importFailed",
+        "error",
+        { message: error.message },
+        5200,
+      );
     } finally {
       state.uploading = false;
       dom.fileInput.value = "";
@@ -1153,44 +1405,34 @@
       Number(tempoRange[1]) || 400,
     );
 
-    let warning = "";
+    let warningKey = null;
     if (clampedTempo !== roundedTempo) {
-      warning = "Темп файла вне диапазона слайдера — использован ближайший допустимый.";
+      warningKey = "toast.tempoClamped";
     }
 
     const allowedModes = new Set(state.meta.chordModes);
     let importedChord = payload.chordMode || "none";
-    let chordWarning = "";
     if (!allowedModes.has(importedChord)) {
-      chordWarning = importedChord === "mixed"
-        ? "В файле смешаны типы аккордов; для воспроизведения выбран режим «Одна нота»."
-        : "Неизвестный тип аккорда в файле; выбран режим «Одна нота».";
+      warningKey = importedChord === "mixed"
+        ? "toast.mixedChords"
+        : "toast.unknownChord";
       importedChord = "none";
-    }
-    if (chordWarning) {
-      warning = warning ? warning + " " + chordWarning : chordWarning;
     }
 
     state.sequence = payload.tokens.map(copyToken);
     setTempo(clampedTempo);
     setChordMode(importedChord);
     dom.sequenceView.scrollTop = 0;
+    state.importInfo = { fileName, payload };
     renderSequence();
     renderImportMeta(fileName, payload);
     renderCommands(payload.commands);
     setProgress(0);
-    setNowPlaying("Файл загружен — нажмите «Запустить»");
+    setNowPlaying("status.fileLoaded");
+    showUploadStatus("upload.success", "success");
 
-    const noteCount = Number(info.noteCount) || 0;
-    const commandCount = Array.isArray(payload.commands)
-      ? payload.commands.length
-      : 0;
-    setUploadStatus(
-      `Готово: ${noteCount} ${plural(noteCount, "нота", "ноты", "нот")}, ${commandCount} ${plural(commandCount, "команда", "команды", "команд")}.`,
-      "success",
-    );
-    if (warning) {
-      showToast(warning, "info", 6000);
+    if (warningKey) {
+      showToast(warningKey, "info", {}, 6000);
     }
   }
 
@@ -1207,29 +1449,35 @@
     const info = payload.info || {};
     const grid = make("div", "meta-grid");
 
-    addMetaItem(grid, "Файл", fileName, true);
+    addMetaItem(grid, t("meta.file"), fileName, true);
     addMetaItem(
       grid,
-      "Формат",
-      `SMF ${info.format ?? "?"} · треков: ${info.trackCount ?? "?"} · ${info.ppqn ?? "?"} PPQN`,
+      t("meta.format"),
+      t("meta.formatValue", {
+        format: info.format ?? "?",
+        tracks: info.trackCount ?? "?",
+        ppqn: info.ppqn ?? "?",
+      }),
     );
 
-    let tempoText = "по умолчанию";
+    let tempoText = t("meta.tempoDefault");
     if (Number.isFinite(Number(info.tempoBpm)) && Number(info.tempoBpm) > 0) {
-      tempoText = `${Math.round(Number(info.tempoBpm))} BPM`;
+      tempoText = t("meta.tempoValue", {
+        bpm: Math.round(Number(info.tempoBpm)),
+      });
     }
-    addMetaItem(grid, "Темп", tempoText);
+    addMetaItem(grid, t("meta.tempo"), tempoText);
     addMetaItem(
       grid,
-      "Длительность",
-      formatSeconds(info.durationSeconds) + " с",
+      t("meta.duration"),
+      `${formatSeconds(info.durationSeconds)} ${t("unit.seconds")}`,
     );
     addMetaItem(
       grid,
-      "Ноты / паузы",
-      `${info.noteCount ?? 0} / ${info.restCount ?? 0}`,
+      t("meta.notesRests"),
+      `${formatInteger(info.noteCount ?? 0)} / ${formatInteger(info.restCount ?? 0)}`,
     );
-    addMetaItem(grid, "Аккорд", chordLabel(payload.chordMode));
+    addMetaItem(grid, t("meta.chord"), chordLabel(payload.chordMode));
 
     dom.importMeta.replaceChildren(grid);
     dom.importMeta.hidden = false;

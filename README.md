@@ -84,7 +84,11 @@ What the browser player offers:
 - exporting the current sequence to `.mid` using the same writer as the CLI;
 - loading a `.mid` by drag-and-drop or file dialog: the server decodes it back
   into tokens, rests, chord mode, and a list of ship commands, and the page
-  displays those commands in the "Commands from file" panel.
+  displays those commands in the "Commands from file" panel;
+- a localized interface in **English (default), Russian, German, and Japanese**.
+  The language picker is in the header; the choice is saved in the browser. The
+  35 command words in the lexicon stay English because they are part of the
+  language itself.
 
 A demo sequence is already loaded when the page opens. Browsers require a user
 gesture before Web Audio can start, so the first click also initializes sound.
@@ -123,7 +127,8 @@ Python web service — no Docker, no secrets.
 automatically) and listens on `0.0.0.0` when it is present. Locally, without
 `PORT`, it stays on `127.0.0.1:8000`. The workflow in
 `.github/workflows/tests.yml` runs 44 tests on Python 3.10 and 3.12 and checks
-the syntax of `web/app.js` with Node.js on every push and pull request.
+browser JavaScript syntax and translation-catalogue completeness with Node.js
+on every push and pull request.
 
 Free-tier caveat: Render free web services spin down after 15 minutes without
 inbound traffic, so the first request after a pause can take 30–60 seconds. An
@@ -341,7 +346,17 @@ The suite covers the lexicon, encoding/decoding, exact MIDI bytes, VLQ
 encoding, rests, triads, summaries, the demo sequence, the `midi` and
 `decode-midi` CLI paths, SMF reading, running status, format 1, demo
 round-tripping, chord detection, decoder errors, and the web player's HTTP
-API. There are 44 tests in total.
+API. There are 44 Python tests in total. Frontend and translation checks need
+Node.js:
+
+```bash
+node --check web/app.js
+node --check web/i18n.js
+node tests/test_i18n.js
+```
+
+The last command verifies that all four locale packs contain the same keys and
+placeholders and that every key referenced by the HTML and browser code exists.
 
 ## Project structure
 
@@ -354,6 +369,7 @@ solresol-2.0/
 │   ├── index.html
 │   ├── styles.css
 │   ├── app.js
+│   ├── i18n.js              # en / ru / de / ja interface strings
 │   └── favicon.svg
 ├── solresol_ship_demo.mid   # ready-made demo (6 phrases)
 ├── launch_engines.mid       # single-phrase export example
@@ -361,10 +377,11 @@ solresol-2.0/
 ├── render.yaml              # Render Blueprint: free web service
 ├── requirements.txt         # no third-party dependencies
 ├── .github/workflows/
-│   └── tests.yml            # CI: Python 3.10/3.12 + Node.js syntax check
+│   └── tests.yml            # CI: Python 3.10/3.12 + JS/i18n checks
 ├── tests/
 │   ├── test_solresol2.py
-│   └── test_web_player.py
+│   ├── test_web_player.py
+│   └── test_i18n.js         # locale/key parity validation
 └── README.md
 ```
 
@@ -385,7 +402,7 @@ solresol-2.0/
 - The web player accepts SMF files up to 5 MB and a tempo range of 20–400 BPM;
   RIFF/RMID wrappers and old browsers without Web Audio are not supported. The
   server listens only on localhost by default.
-- The browser player's labels are currently in Russian; the CLI, JSON API, and
-  documentation are in English.
+- The 35 lexicon command words (`LAUNCH`, `SHIELDS`, ...) stay English in every
+  interface language; only the interface text is localized.
 - This is an educational prototype, not a system for controlling real
   hardware.

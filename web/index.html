@@ -1,11 +1,11 @@
 <!doctype html>
-<html lang="ru">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#040b16">
-  <meta name="description" content="Solresol 2.0 — музыкальный интерфейс корабля: нотная панель, Web Audio и MIDI.">
-  <title>Solresol 2.0 — корабельный музыкальный интерфейс</title>
+  <meta name="description" content="Solresol 2.0 — a musical ship interface with a 35-symbol note pad, Web Audio, and MIDI import/export.">
+  <title>Solresol 2.0 — musical ship interface</title>
   <link rel="icon" href="favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="styles.css">
 </head>
@@ -14,19 +14,31 @@
 
   <div class="app-shell">
     <header class="hero">
-      <a class="brand" href="/" aria-label="Solresol 2.0 — обновить страницу">
+      <a class="brand" href="/">
         <span class="brand-mark" aria-hidden="true">
           <i></i><i></i><i></i><i></i><i></i>
         </span>
         <span class="brand-copy">
-          <span class="brand-kicker">Musical ship interface</span>
+          <span class="brand-kicker" data-i18n="brand.kicker">Musical ship interface</span>
           <span class="brand-title">SOLRESOL <em>2.0</em></span>
         </span>
       </a>
 
-      <div class="hero-meta">
-        <span class="status-pill"><i></i> Локальная консоль</span>
-        <span class="hero-tech">SMF 1.0 · 480 PPQN</span>
+      <div class="hero-actions">
+        <div class="hero-meta">
+          <span class="status-pill"><i></i> <span data-i18n="hero.status">Local console</span></span>
+          <span class="hero-tech">SMF 1.0 · 480 PPQN</span>
+        </div>
+        <div class="language-switch">
+          <span class="select-wrap">
+            <select id="languageSelect" aria-label="Language" data-i18n-aria-label="language.label" data-i18n-title="language.label">
+              <option value="en">EN</option>
+              <option value="ru">RU</option>
+              <option value="de">DE</option>
+              <option value="ja">JA</option>
+            </select>
+          </span>
+        </div>
       </div>
     </header>
 
@@ -34,26 +46,26 @@
       <section class="panel sequence-panel" aria-labelledby="sequenceTitle">
         <div class="panel-top">
           <div>
-            <p class="eyebrow">Transmission buffer</p>
-            <h2 id="sequenceTitle">Последовательность</h2>
+            <p class="eyebrow" data-i18n="eyebrow.sequence">Transmission buffer</p>
+            <h2 id="sequenceTitle" data-i18n="sequence.title">Sequence</h2>
           </div>
-          <div class="sequence-stats" aria-label="Параметры последовательности">
-            <span><strong id="noteCount">0</strong> <span id="noteUnit">нот</span></span>
-            <span><strong id="restCount">0</strong> <span id="restUnit">пауз</span></span>
-            <span><strong id="durationLabel">0,0</strong> с</span>
+          <div class="sequence-stats" aria-label="Sequence parameters" data-i18n-aria-label="sequence.statsAria">
+            <span><strong id="noteCount">0</strong> <span id="noteUnit">notes</span></span>
+            <span><strong id="restCount">0</strong> <span id="restUnit">rests</span></span>
+            <span><strong id="durationLabel">0.0</strong> <span data-i18n="unit.seconds">s</span></span>
           </div>
         </div>
 
         <div class="transport">
           <button id="playBtn" class="btn btn-primary" type="button" disabled>
-            <span aria-hidden="true">▶</span> Запустить
+            <span aria-hidden="true">▶</span> <span data-i18n="transport.play">Start</span>
           </button>
           <button id="stopBtn" class="btn btn-secondary" type="button" disabled>
-            <span aria-hidden="true">■</span> Стоп
+            <span aria-hidden="true">■</span> <span data-i18n="transport.stop">Stop</span>
           </button>
           <span class="transport-spacer" aria-hidden="true"></span>
-          <button id="demoBtn" class="btn btn-quiet" type="button">Демо</button>
-          <button id="clearBtn" class="btn btn-quiet" type="button" disabled>Очистить</button>
+          <button id="demoBtn" class="btn btn-quiet" type="button" data-i18n="transport.demo">Demo</button>
+          <button id="clearBtn" class="btn btn-quiet" type="button" disabled data-i18n="transport.clear">Clear</button>
           <button id="exportBtn" class="btn btn-outline" type="button" disabled>
             <span aria-hidden="true">⤓</span> .mid
           </button>
@@ -62,8 +74,8 @@
         <div class="sequence-view" id="sequenceView">
           <div class="empty-sequence" id="emptySequence">
             <span class="empty-mark" aria-hidden="true">✦</span>
-            <strong>Буфер пуст</strong>
-            <span>Нажмите на символ в нотной панели или загрузите .mid.</span>
+            <strong data-i18n="sequence.emptyTitle">Buffer empty</strong>
+            <span data-i18n="sequence.emptyHint">Click a symbol on the note pad or load a .mid file.</span>
           </div>
           <div class="token-list" id="tokenList" role="list" aria-live="off"></div>
         </div>
@@ -71,20 +83,24 @@
         <div class="progress-area">
           <div class="progress-track" aria-hidden="true"><span id="progressFill"></span></div>
           <div class="progress-caption">
-            <span id="nowPlaying" role="status" aria-live="polite">Загрузка…</span>
+            <span id="nowPlaying" role="status" aria-live="polite">Loading…</span>
             <span id="progressPercent">0%</span>
           </div>
         </div>
 
         <div class="controls-row">
           <label class="field tempo-field">
-            <span class="field-label">Темп <output id="tempoValue">120</output> BPM</span>
-            <input id="tempoSlider" type="range" min="20" max="400" step="1" value="120" aria-label="Темп в BPM">
+            <span class="field-label">
+              <span data-i18n="tempo.label">Tempo</span>
+              <output id="tempoValue">120</output>
+              <span>BPM</span>
+            </span>
+            <input id="tempoSlider" type="range" min="20" max="400" step="1" value="120" aria-label="Tempo" data-i18n-aria-label="tempo.label">
           </label>
           <label class="field chord-field">
-            <span class="field-label">Аккорд</span>
+            <span class="field-label" data-i18n="chord.label">Chord</span>
             <span class="select-wrap">
-              <select id="chordSelect" aria-label="Режим аккорда"></select>
+              <select id="chordSelect"></select>
             </span>
           </label>
         </div>
@@ -93,36 +109,38 @@
       <section class="panel pad-panel" aria-labelledby="padTitle">
         <div class="panel-top">
           <div>
-            <p class="eyebrow">35 symbols · 7 notes × 5 durations</p>
-            <h2 id="padTitle">Нотная панель</h2>
+            <p class="eyebrow" data-i18n="eyebrow.pad">35 symbols · 7 notes × 5 durations</p>
+            <h2 id="padTitle" data-i18n="pad.title">Note pad</h2>
           </div>
-          <button id="restBtn" class="btn btn-small btn-outline" type="button">＋ Пауза</button>
+          <button id="restBtn" class="btn btn-small btn-outline" type="button">
+            <span aria-hidden="true">＋</span> <span data-i18n="pad.rest">Rest</span>
+          </button>
         </div>
-        <p class="panel-hint">Клик добавляет символ в буфер и сразу проигрывает его.</p>
-        <div id="pad" class="pad" role="group" aria-label="35 символов Solresol 2.0">
-          <span class="pad-loading">Загрузка символов…</span>
+        <p class="panel-hint" data-i18n="pad.hint">Clicking a symbol appends it to the buffer and previews it.</p>
+        <div id="pad" class="pad" role="group" aria-label="35 Solresol 2.0 symbols" data-i18n-aria-label="pad.aria">
+          <span class="pad-loading" data-i18n="pad.loading">Loading symbols…</span>
         </div>
       </section>
 
       <section class="panel upload-panel" aria-labelledby="uploadTitle">
         <div class="panel-top">
           <div>
-            <p class="eyebrow">Inbound signal</p>
-            <h2 id="uploadTitle">Загрузить .mid</h2>
+            <p class="eyebrow" data-i18n="eyebrow.upload">Inbound signal</p>
+            <h2 id="uploadTitle" data-i18n="upload.title">Load .mid</h2>
           </div>
           <span class="mini-badge">SMF 0 / 1</span>
         </div>
 
-        <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-label="Загрузить MIDI-файл">
+        <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-label="Upload a MIDI file" data-i18n-aria-label="upload.dropAria">
           <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
           <svg class="drop-glyph" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 16V4m0 0L7 9m5-5 5 5M5 20h14"/>
           </svg>
           <span class="drop-copy">
-            <strong>Перетащите .mid</strong>
-            <span>или выберите файл на диске</span>
+            <strong data-i18n="upload.dropStrong">Drag &amp; drop a .mid</strong>
+            <span data-i18n="upload.dropHint">or choose a file from your computer</span>
           </span>
-          <span class="drop-meta">до 5 МБ · разбор локально</span>
+          <span class="drop-meta" data-i18n="upload.dropMeta">up to 5 MB · parsed locally</span>
         </div>
 
         <div id="uploadStatus" class="upload-status" role="status" aria-live="polite" hidden></div>
@@ -132,8 +150,8 @@
       <section class="panel commands-panel" id="commandsPanel" aria-labelledby="commandsTitle" hidden>
         <div class="panel-top">
           <div>
-            <p class="eyebrow">Decoded signal</p>
-            <h2 id="commandsTitle">Команды из файла</h2>
+            <p class="eyebrow" data-i18n="eyebrow.commands">Decoded signal</p>
+            <h2 id="commandsTitle" data-i18n="commands.title">Commands from file</h2>
           </div>
           <span id="commandCount" class="mini-badge">0</span>
         </div>
@@ -142,18 +160,19 @@
     </main>
 
     <footer class="footer">
-      <span>7 нот × 5 длительностей = 35 символов</span>
+      <span data-i18n="footer.symbols">7 notes × 5 durations = 35 symbols</span>
       <span aria-hidden="true">·</span>
-      <span>Web Audio</span>
+      <span data-i18n="footer.webAudio">Web Audio</span>
       <span aria-hidden="true">·</span>
-      <span>без внешних зависимостей</span>
+      <span data-i18n="footer.noDeps">no external dependencies</span>
     </footer>
   </div>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <noscript>
-    <div class="noscript">Для работы плеера нужен JavaScript.</div>
+    <div class="noscript" data-i18n="noscript">The player requires JavaScript.</div>
   </noscript>
+  <script src="i18n.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

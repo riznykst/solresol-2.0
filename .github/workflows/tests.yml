@@ -33,7 +33,7 @@ jobs:
         run: python -m unittest discover -s tests -v
 
   browser-syntax:
-    name: Browser JavaScript syntax
+    name: Browser JavaScript and i18n
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
@@ -46,3 +46,9 @@ jobs:
 
       - name: Check web/app.js syntax
         run: node --check web/app.js
+
+      - name: Check web/i18n.js syntax
+        run: node --check web/i18n.js
+
+      - name: Validate translation catalogue
+        run: node tests/test_i18n.js
