@@ -2,145 +2,158 @@
 
 [![tests](https://github.com/riznykst/solresol-2.0/actions/workflows/tests.yml/badge.svg)](https://github.com/riznykst/solresol-2.0/actions/workflows/tests.yml)
 
-Рабочий zero-dependency прототип «корабельного» интерфейса на Solresol 2.0.
-Язык состоит из **7 нот × 5 длительностей = 35 символов**; команды
-складываются в последовательности любой длины. Прототип умеет кодировать,
-декодировать, печатать тапы и ASCII-стан, проверять контрольную сумму,
-экспортировать настоящие MIDI-файлы, **читать их обратно** в команды
-корабля и **играть всё это в браузере**.
+> *What if a starship listened not to code, but to melody?*
 
-## Быстрый старт
+**Solresol 2.0** is a zero-dependency prototype of a musical ship-command
+interface, inspired by two very different sources: **[Solresol](https://en.wikipedia.org/wiki/Solresol)**,
+the musical language created by Jean-François Sudre in the 19th century, and
+the analog, ominous science-fiction atmosphere of Ridley Scott's
+*[Alien](<https://en.wikipedia.org/wiki/Alien_(film)>)* (1979).
 
-Нужен только Python 3.8+ (проверено на 3.10), внешние библиотеки не
-используются.
+The film left the ship's interface half-imagined: glowing keys, cold machinery,
+a low hum in the dark. This project is a small, playable guess — what if the
+controls were a melody? A command is not typed here; it is played. Seven notes
+and five durations give **35 symbols**, and symbols can be chained into
+sequences of any length. The sequence becomes real MIDI, can be read back from
+MIDI, printed as taps and ASCII notation, or performed in the browser through
+Web Audio. The stack is deliberately small; the ritual is the point.
 
-```powershell
-cd Solresol-2.0
+The 35-symbol lexicon in this repository is a purpose-built prototype
+vocabulary inspired by Solresol, not a reconstruction of the historical
+language. This is an unofficial, educational prototype — not a real spacecraft
+control system, and not affiliated with the creators of *Alien*.
 
-# Демо-последовательность одним MIDI-файлом
+## Quick start
+
+Python 3.8+ (tested on 3.10; CI also runs on 3.12). No third-party libraries.
+
+```bash
+git clone https://github.com/riznykst/solresol-2.0.git
+cd solresol-2.0
+
+# The complete launch demo as one MIDI file
 python solresol2_ship.py demo-midi
 # -> solresol_ship_demo.mid
 
-# Любая фраза из словаря
+# Any phrase from the command lexicon
 python solresol2_ship.py midi "launch engines"
 # -> launch_engines.mid
 
-# Своё имя файла
+# Custom output path
 python solresol2_ship.py midi "shields all full" shields.mid
 
-# Обратное направление: .mid -> список команд корабля
+# Reverse direction: .mid -> list of ship commands
 python solresol2_ship.py decode-midi solresol_ship_demo.mid
 
-# Веб-плеер: затем откройте http://127.0.0.1:8000/
+# Browser player: then open http://127.0.0.1:8000/
 python web_player.py
 ```
 
-Полная демонстрация исходного интерфейса (тапы, ASCII-стан, ответы корабля):
+The original interface also supports taps, ASCII staves, and simulated ship
+replies:
 
-```powershell
+```bash
 python solresol2_ship.py demo
 python solresol2_ship.py encode "launch engines"
 python solresol2_ship.py decode "do= re="
 ```
 
-## Веб-плеер
+## Web player
 
-![Веб-плеер Solresol 2.0](web-player-preview.png)
+![Solresol 2.0 web player](web-player-preview.png)
 
-```powershell
+```bash
 python web_player.py
-# откройте http://127.0.0.1:8000/
+# open http://127.0.0.1:8000/
 ```
 
-Сервер написан на стандартной библиотеке Python (`http.server`), статика
-лежит в `web/`. По умолчанию он слушает только `127.0.0.1`; другой порт
-можно указать так: `python web_player.py --port 8001`.
+The server is built on Python's standard library (`http.server`); static assets
+live in `web/`. By default it listens only on `127.0.0.1`. Another port can be
+selected with `python web_player.py --port 8001`.
 
-Что есть в браузере:
+What the browser player offers:
 
-- **35 кнопок-нот** (7 нот × 5 длительностей): клик добавляет символ в
-  последовательность и сразу проигрывает его;
-- **Web Audio-синтезатор** без внешних звуковых файлов: треугольная волна,
-  синусные обертоны и мягкая ADSR-огибающая;
-- транспорт (`Запустить` / `Стоп`), подсветка текущего символа и прогресс;
-- темп 20–400 BPM и режимы аккордов `none` / `fifth` / `octave` / `triad`;
-- паузы (кнопка `+ Пауза`) как разделители команд;
-- кнопка `Демо` и `Очистить`;
-- экспорт текущей последовательности в `.mid` (тот же writer, что и в CLI);
-- загрузка `.mid` drag-and-drop или через диалог: сервер разбирает файл,
-  возвращает токены, паузы, аккордовый режим и список команд, а страница
-  показывает его в панели «Команды из файла».
+- **35 note buttons** (7 notes × 5 durations): a click appends a symbol to the
+  sequence and previews it immediately;
+- a **Web Audio synthesizer** with no external audio files: triangle wave,
+  sine overtones, and a soft ADSR envelope;
+- transport (**Start** / **Stop**), active-symbol highlighting, and progress;
+- tempo 20–400 BPM and chord modes `none` / `fifth` / `octave` / `triad`;
+- rests, used as command separators;
+- **Demo** and **Clear** controls;
+- exporting the current sequence to `.mid` using the same writer as the CLI;
+- loading a `.mid` by drag-and-drop or file dialog: the server decodes it back
+  into tokens, rests, chord mode, and a list of ship commands, and the page
+  displays those commands in the "Commands from file" panel.
 
-При открытии страницы уже загружена демо-последовательность — можно сразу
-нажать «Запустить». Звук инициализируется первым пользовательским кликом
-(так требуют браузеры для Web Audio).
+A demo sequence is already loaded when the page opens. Browsers require a user
+gesture before Web Audio can start, so the first click also initializes sound.
 
-API веб-плеера:
+Web player API:
 
-| Метод | Путь | Назначение |
+| Method | Path | Purpose |
 |---|---|---|
-| `GET` | `/api/health` | проверка, что сервер запущен |
-| `GET` | `/api/metadata` | лексикон, длительности, аккорды, демо |
-| `POST` | `/api/decode-midi` | сырые байты SMF → токены и команды |
-| `POST` | `/api/export-midi` | JSON-последовательность → готовый `.mid` |
+| `GET` | `/api/health` | check that the server is alive |
+| `GET` | `/api/metadata` | lexicon, durations, chords, and demo data |
+| `POST` | `/api/decode-midi` | raw SMF bytes → tokens and commands |
+| `POST` | `/api/export-midi` | JSON sequence → finished `.mid` |
 
-## Публикация на Render (бесплатный план)
+## Deploy on Render (free plan)
 
-Проект готов к деплою на [Render](https://render.com) как обычный
-Python web service — без Docker и без секретов.
+The project is ready to deploy to [Render](https://render.com) as a regular
+Python web service — no Docker, no secrets.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/riznykst/solresol-2.0)
 
-1. Войдите в Render через GitHub.
-2. Нажмите кнопку выше (или New → Blueprint) и выберите репозиторий
-   `riznykst/solresol-2.0`.
-3. Render прочитает `render.yaml` и предложит создать сервис
-   `solresol-ship-console`. Нажмите **Apply**.
+1. Sign in to Render with GitHub.
+2. Click the button above (or choose New → Blueprint) and select the
+   `riznykst/solresol-2.0` repository.
+3. Render reads `render.yaml` and proposes a service named
+   `solresol-ship-console`. Click **Apply**.
 
-В `render.yaml` уже настроено:
+`render.yaml` already configures:
 
-- `runtime: python`, `plan: free`, регион `frankfurt`;
-- старт: `python web_player.py`;
+- `runtime: python`, `plan: free`, region `frankfurt`;
+- start command: `python web_player.py`;
 - health check: `/api/health`;
-- `autoDeployTrigger: commit` — каждый push в `main` автоматически
-  перезапускает сервис.
+- `autoDeployTrigger: commit` — every push to `main` redeploys the service
+  automatically.
 
-`web_player.py` читает переменную `PORT` (Render задаёт её сам) и в этом
-случае слушает `0.0.0.0`; локально без `PORT` он остаётся на
-`127.0.0.1:8000`. Отдельный workflow
-`.github/workflows/tests.yml` запускает 44 теста на Python 3.10 и 3.12 и
-проверяет синтаксис `web/app.js` на Node.js при каждом push и pull request.
+`web_player.py` reads the `PORT` environment variable (Render sets it
+automatically) and listens on `0.0.0.0` when it is present. Locally, without
+`PORT`, it stays on `127.0.0.1:8000`. The workflow in
+`.github/workflows/tests.yml` runs 44 tests on Python 3.10 and 3.12 and checks
+the syntax of `web/app.js` with Node.js on every push and pull request.
 
-Ограничение бесплатного плана: Render free web service засыпает после
-15 минут без входящих запросов, поэтому первый запрос после долгой паузы
-может занять 30–60 секунд. Для постоянного «горячего» сервиса нужен платный
-инстанс. Если важнее бесплатность, Render остаётся самым простым вариантом
-для этого проекта: нативный Python и автоматический деплой из GitHub.
-Hugging Face Spaces или Vercel Hobby потребовали бы отдельной
-Docker-упаковки или переноса API в serverless-функции.
+Free-tier caveat: Render free web services spin down after 15 minutes without
+inbound traffic, so the first request after a pause can take 30–60 seconds. An
+always-on service requires a paid instance. If free access is the priority,
+Render remains the simplest fit for this project: native Python and automatic
+deployment from GitHub. Hugging Face Spaces or Vercel Hobby would require a
+separate Docker build or moving the API into serverless functions.
 
-Документация Render: [Blueprint spec](https://render.com/docs/blueprint-spec),
+Render documentation: [Blueprint spec](https://render.com/docs/blueprint-spec),
 [Deploy to Render button](https://render.com/docs/deploy-to-render),
 [free instance spin-down](https://render.com/articles/do-render-apps-sleep-or-have-cold-starts).
 
-## Что умеет прототип
+## What the prototype can do
 
-| Команда | Назначение |
+| Command | Purpose |
 |---|---|
-| `encode "<фраза>"` | английская команда → ноты + тапы + ASCII-стан + checksum |
-| `decode "<ноты>"` | `do= re=` → английские значения |
-| `tap "<фраза>"` | только тапы |
-| `staff "<фраза>"` | ASCII-нотная запись |
-| `demo` | полный прогон «корабля» с ответами |
-| `midi "<фраза>" [out.mid]` | записать `.mid` и напечатать сводку |
-| `demo-midi [out.mid]` | записать демо-последовательность одним `.mid` |
-| `decode-midi "<file.mid>"` | прочитать `.mid` и вывести команды корабля |
+| `encode "<phrase>"` | English command → notes + taps + ASCII staff + checksum |
+| `decode "<notes>"` | `do= re=` → English meanings |
+| `tap "<phrase>"` | taps only |
+| `staff "<phrase>"` | ASCII musical notation |
+| `demo` | full simulated ship run with replies |
+| `midi "<phrase>" [out.mid]` | write a `.mid` file and print a summary |
+| `demo-midi [out.mid]` | write the demo sequence as one `.mid` |
+| `decode-midi "<file.mid>"` | read a `.mid` and print the ship commands |
 
-## 35 символов
+## 35 symbols
 
-### Длительности
+### Durations
 
-| Маркер | Длительность | Доли (beats) | Тики MIDI |
+| Marker | Duration | Beats | MIDI ticks |
 |---|---|---:|---:|
 | `=` | whole | 4.0 | 1920 |
 | `-` | half | 2.0 | 960 |
@@ -148,9 +161,9 @@ Docker-упаковки или переноса API в serverless-функции
 | `,` | eighth | 0.5 | 240 |
 | `'` | sixteenth | 0.25 | 120 |
 
-### Лексикон
+### Lexicon
 
-| Нота | `=` | `-` | `.` | `,` | `'` |
+| Note | `=` | `-` | `.` | `,` | `'` |
 |---|---|---|---|---|---|
 | **do** | LAUNCH | STOP | RUN | CHECK | PING |
 | **re** | ENGINES | SHIELDS | NAVIGATION | COMMS | SENSORS |
@@ -160,9 +173,9 @@ Docker-упаковки или переноса API в serverless-функции
 | **la** | WARP | ORBIT | DOCK | SCAN | ALERT |
 | **si** | LOCKDOWN | UNLOCK | AUTH | KEY | PASSWORD |
 
-Примеры из демо:
+Demo phrases:
 
-| Фраза | Solresol 2.0 |
+| Phrase | Solresol 2.0 |
 |---|---|
 | launch engines | `do= re=` |
 | engines full | `re= fa=` |
@@ -171,22 +184,22 @@ Docker-упаковки или переноса API в serverless-функции
 | status report | `sol= sol-` |
 | lockdown all | `si= mi=` |
 
-Ноты отображены в до-мажор 4-й октавы: `do=60, re=62, mi=64, fa=65,
+The notes are mapped to C major, octave 4: `do=60, re=62, mi=64, fa=65,
 sol=67, la=69, si=71` (MIDI note numbers).
 
-## MIDI-экспорт
+## MIDI export
 
-`solresol2_midi.py` пишет **Standard MIDI File v1.0**, формат 0, один трек,
-480 тиков на четверть. В файле есть:
+`solresol2_midi.py` writes a **Standard MIDI File v1.0**, format 0, one track,
+480 ticks per quarter note. Each file contains:
 
-- заголовок `MThd` (format=0, ntrks=1, division=480);
-- tempo-событие `FF 51 03 tttttt` в тике 0;
-- пары Note On / Note Off на каждый символ;
+- an `MThd` header (format=0, ntrks=1, division=480);
+- a tempo meta-event `FF 51 03 tttttt` at tick 0;
+- Note On / Note Off pairs for every symbol;
 - `FF 2F 00` (End of Track);
-- паузы между фразами демо (тишина без ложных нот);
-- опциональные аккорды: `none`, `fifth`, `octave`, `triad`.
+- silences between demo phrases, with no fake notes;
+- optional chords: `none`, `fifth`, `octave`, `triad`.
 
-Публичные функции:
+Public functions:
 
 ```python
 from solresol2_midi import (
@@ -198,7 +211,7 @@ from solresol2_ship import (
 )
 ```
 
-### Аккорды
+### Chords
 
 ```python
 from solresol2_midi import write_midi_chorded
@@ -208,34 +221,34 @@ tokens = encode("shields all full")
 write_midi_chorded(tokens, "alien_organ.mid", chord_mode="triad")
 ```
 
-Доступные режимы:
+Available modes:
 
-| `chord_mode` | Что добавляется |
+| `chord_mode` | Added intervals |
 |---|---|
-| `"none"` | одна нота |
-| `"fifth"` | квинта, +7 полутонов |
-| `"octave"` | октава, +12 полутонов |
-| `"triad"` | мажорное трезвучие, +4 и +7 полутонов |
+| `"none"` | one note |
+| `"fifth"` | perfect fifth, +7 semitones |
+| `"octave"` | octave, +12 semitones |
+| `"triad"` | major triad, +4 and +7 semitones |
 
-### Что внутри `launch_engines.mid`
+### Inside `launch_engines.mid`
 
-Фраза `launch engines` — это `do= re=`, две целые ноты. Если открыть файл
-hex-редактором, поток событий выглядит так:
+The phrase `launch engines` is `do= re=`: two whole notes. If you open the
+file in a hex editor, the event stream looks like this:
 
-| Байты | Что это |
+| Bytes | Meaning |
 |---|---|
-| `00 FF 51 03 07 A1 20` | Tempo = 500 000 мкс/четверть (120 BPM) |
+| `00 FF 51 03 07 A1 20` | Tempo = 500,000 µs per quarter (120 BPM) |
 | `00 90 3C 64` | Note On: C4 (`do`), velocity 100 |
-| `8F 00 80 3C 00` | Note Off через 1920 тиков (целая нота) |
+| `8F 00 80 3C 00` | Note Off after 1920 ticks (whole note) |
 | `00 90 3E 64` | Note On: D4 (`re`), velocity 100 |
-| `8F 00 80 3E 00` | Note Off через 1920 тиков |
+| `8F 00 80 3E 00` | Note Off after 1920 ticks |
 | `00 FF 2F 00` | End of Track |
 
-Итого: 3840 тиков, примерно 4.00 секунды при 120 BPM.
+Total: 3840 ticks, about 4.00 seconds at 120 BPM.
 
-### Демо-файл
+### Demo file
 
-`solresol_ship_demo.mid` содержит шесть фраз в порядке:
+`solresol_ship_demo.mid` contains six phrases, in order:
 
 1. launch engines (`do= re=`);
 2. engines full (`re= fa=`);
@@ -244,26 +257,26 @@ hex-редактором, поток событий выглядит так:
 5. status report (`sol= sol-`);
 6. lockdown all (`si= mi=`).
 
-Между фразами — пауза в одну четверть (480 тиков). Всего: **13 нот, 5 пауз,
-24 000 тиков, ≈ 25.00 секунды при 120 BPM**.
+Between phrases there is a quarter-note rest (480 ticks). Total: **13 notes,
+5 rests, 24,000 ticks, ≈ 25.00 seconds at 120 BPM**.
 
-### Как проиграть
+### How to play
 
-| Инструмент | Действие |
+| Tool | Action |
 |---|---|
-| VLC / Windows Media Player | открыть `.mid` |
+| VLC / Windows Media Player | open the `.mid` file |
 | MuseScore | File → Open |
 | timidity (Linux/macOS) | `timidity solresol_ship_demo.mid` |
-| Fluidsynth | `fluidsynth -a alsa soundfont.sf2 solresol_ship_demo.mid` |
-| Браузер | перетащить файл на https://onlinesequencer.net/ |
-| Любой DAW | импортировать MIDI |
+| FluidSynth | `fluidsynth -a alsa soundfont.sf2 solresol_ship_demo.mid` |
+| Browser | drag the file onto https://onlinesequencer.net/ |
+| Any DAW | import the MIDI file |
 
-## Обратный MIDI-декодер
+## Reverse MIDI decoder
 
-Прототип теперь двунаправленный: `.mid` можно не только писать, но и
-разбирать обратно в команды.
+The prototype is bidirectional: `.mid` files can be written and parsed back
+into commands.
 
-```powershell
+```bash
 python solresol2_ship.py decode-midi solresol_ship_demo.mid
 ```
 
@@ -284,22 +297,21 @@ COMMANDS : 6
   6. si= mi=      LOCKDOWN ALL
 ```
 
-Что умеет читатель `solresol2_midi.py`:
+What the reader in `solresol2_midi.py` supports:
 
-- форматы SMF 0 и 1; треки объединяются в одну временную шкалу;
-- running status; SysEx и meta-события корректно пропускаются (tempo
-  `FF 51` читается);
-- Note On с velocity 0 трактуется как Note Off;
-- паузы восстанавливаются как `Rest` по разрывам между нотами;
-- аккорды распознаются по тем же трём схемам (`fifth`, `octave`, `triad`)
-  и превращаются обратно в базовую ноту;
-- длительность квантуется к одной из пяти длительностей Solresol 2.0 с
-  допуском 0.02 доли (настраивается через `decode_midi_file(...,
+- SMF formats 0 and 1; tracks are merged onto a single timeline;
+- running status; SysEx and meta-events are skipped as needed (tempo
+  `FF 51` is read);
+- Note On with velocity 0 is treated as Note Off;
+- rests are reconstructed as `Rest` tokens from gaps between notes;
+- chords are recognized by the same three shapes (`fifth`, `octave`, `triad`)
+  and converted back into their base note;
+- durations are quantized to the five Solresol 2.0 durations with a 0.02-beat
+  tolerance (configurable via `decode_midi_file(...,
   duration_tolerance_beats=...)`).
 
-Паузы в декодере считаются разделителями фраз, поэтому `COMMANDS`
-показывает команды, разделённые тишиной. Это та же конвенция, по которой
-собирается демо.
+The decoder treats rests as phrase separators, so `COMMANDS` shows commands
+separated by silence. This is the same convention used by the demo.
 
 ```python
 from solresol2_ship import decode_midi_file
@@ -307,46 +319,47 @@ from solresol2_ship import decode_midi_file
 decoded = decode_midi_file("solresol_ship_demo.mid")
 print(decoded.chord_mode)                  # none
 print(decoded.token_string)                # do= re= · ...
-print(len(decoded.tokens))                 # 13 нот + 5 пауз
+print(len(decoded.tokens))                 # 13 notes + 5 rests
 for phrase in decoded.phrases:
     print(" ".join(token.meaning for token in phrase))
 ```
 
-Для файла, записанного с настройками по умолчанию (tempo 120, velocity
-100, channel 0), цепочка `decode -> write_midi` даёт побайтно тот же `.mid`
-— это проверяется в тестах. Для аккордовых файлов восстанавливается и
-`chord_mode`. Channel, velocity и tempo остаются доступны в
-`decoded.info.notes` / `decoded.info.tempo_bpm`, но в сами токены не входят.
+For a file written with the default settings (tempo 120, velocity 100,
+channel 0), the `decode -> write_midi` round-trip reproduces the same `.mid`
+byte for byte; the tests verify this. Chorded files also recover their
+`chord_mode`. Channel, velocity, and tempo remain available in
+`decoded.info.notes` / `decoded.info.tempo_bpm`, but are not part of the
+tokens themselves.
 
-## Тесты
+## Tests
 
-```powershell
+```bash
 python -m unittest discover -s tests -v
 ```
 
-Проверяются лексикон, кодирование/декодирование, точные байты MIDI,
-VLQ-кодирование, паузы, трезвучия, сводка, демо-последовательность,
-CLI-ветки `midi` / `decode-midi`, чтение SMF, running status, формат 1,
-round-trip демо, распознавание аккордов, ошибки декодера и HTTP API
-веб-плеера. Всего 44 теста.
+The suite covers the lexicon, encoding/decoding, exact MIDI bytes, VLQ
+encoding, rests, triads, summaries, the demo sequence, the `midi` and
+`decode-midi` CLI paths, SMF reading, running status, format 1, demo
+round-tripping, chord detection, decoder errors, and the web player's HTTP
+API. There are 44 tests in total.
 
-## Структура
+## Project structure
 
-```
-Solresol-2.0/
-├── solresol2_ship.py        # язык, интерфейс корабля, CLI, MIDI→токены
+```text
+solresol-2.0/
+├── solresol2_ship.py        # language, ship interface, CLI, MIDI -> tokens
 ├── solresol2_midi.py        # zero-dependency Standard MIDI File writer + reader
-├── web_player.py            # локальный HTTP-сервер и API веб-плеера
+├── web_player.py            # local HTTP server and web player API
 ├── web/
 │   ├── index.html
 │   ├── styles.css
 │   ├── app.js
 │   └── favicon.svg
-├── solresol_ship_demo.mid   # готовое демо (6 фраз)
-├── launch_engines.mid       # пример экспорта одной фразы
-├── web-player-preview.png   # скриншот веб-плеера
+├── solresol_ship_demo.mid   # ready-made demo (6 phrases)
+├── launch_engines.mid       # single-phrase export example
+├── web-player-preview.png   # web player screenshot
 ├── render.yaml              # Render Blueprint: free web service
-├── requirements.txt        # без сторонних зависимостей
+├── requirements.txt         # no third-party dependencies
 ├── .github/workflows/
 │   └── tests.yml            # CI: Python 3.10/3.12 + Node.js syntax check
 ├── tests/
@@ -355,21 +368,24 @@ Solresol-2.0/
 └── README.md
 ```
 
-## Ограничения прототипа
+## Prototype limitations
 
-- В лексиконе ровно 35 односимвольных команд; фраза — последовательность
-  слов из этой таблицы. Для произвольного английского словаря потребуется
-  расширить лексикон и, вероятно, перейти к многосимвольным словам.
-- Экспорт рассчитан на одну мелодическую линию/аккордовый режим и один
-  инструмент (Program Change не добавляется).
-- Декодер понимает ноты C4–B4 (MIDI 60–71) и пять длительностей Solresol;
-  произвольный MIDI с другими нотами/длительностями будет отклонён.
-- Поддерживаются SMF форматов 0 и 1 с PPQN; SMPTE-деление и формат 2 не
-  поддерживаются. Формат 1 объединяет треки в одну шкалу.
-- Распознаются только аккорды `fifth` / `octave` / `triad`, созданные этим
-  прототипом; произвольные созвучия отклоняются. Используется первый
-  встретившийся tempo meta-event.
-- Веб-плеер принимает SMF до 5 МБ в темповом диапазоне 20–400 BPM;
-  RIFF/RMID-обёртки и старые браузеры без Web Audio не поддерживаются.
-  Сервер по умолчанию доступен только с localhost.
-- Это учебный прототип, а не система управления реальным оборудованием.
+- The lexicon contains exactly 35 one-symbol commands; a phrase is a sequence
+  of words from that table. An arbitrary English vocabulary would require
+  expanding the lexicon and probably moving to multi-symbol words.
+- Export targets a single melodic line or one chord mode, plus one instrument
+  (no Program Change is emitted).
+- The decoder expects notes C4–B4 (MIDI 60–71) and the five Solresol
+  durations; arbitrary MIDI with other pitches or durations is rejected.
+- SMF formats 0 and 1 with PPQN are supported; SMPTE time division and format
+  2 are not. Format 1 merges all tracks onto one timeline.
+- Only the chord shapes `fifth` / `octave` / `triad` produced by this prototype
+  are recognized; arbitrary chords are rejected. The first tempo meta-event is
+  used.
+- The web player accepts SMF files up to 5 MB and a tempo range of 20–400 BPM;
+  RIFF/RMID wrappers and old browsers without Web Audio are not supported. The
+  server listens only on localhost by default.
+- The browser player's labels are currently in Russian; the CLI, JSON API, and
+  documentation are in English.
+- This is an educational prototype, not a system for controlling real
+  hardware.
