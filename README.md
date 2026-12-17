@@ -114,9 +114,14 @@ Python web service — без Docker и без секретов.
 Ограничение бесплатного плана: Render free web service засыпает после
 15 минут без входящих запросов, поэтому первый запрос после долгой паузы
 может занять 30–60 секунд. Для постоянного «горячего» сервиса нужен платный
-инстанс. Более долгий сон (до 48 часов) даёт Hugging Face Spaces, но там
-приложение нужно упаковывать в Docker; Vercel Hobby потребовал бы перенести
-API в serverless-функции.
+инстанс. Если важнее бесплатность, Render остаётся самым простым вариантом
+для этого проекта: нативный Python и автоматический деплой из GitHub.
+Hugging Face Spaces или Vercel Hobby потребовали бы отдельной
+Docker-упаковки или переноса API в serverless-функции.
+
+Документация Render: [Blueprint spec](https://render.com/docs/blueprint-spec),
+[Deploy to Render button](https://render.com/docs/deploy-to-render),
+[free instance spin-down](https://render.com/articles/do-render-apps-sleep-or-have-cold-starts).
 
 ## Что умеет прототип
 
