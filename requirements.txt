@@ -1,0 +1,2 @@
+# No third-party dependencies.
+# Solresol 2.0 uses only the Python standard library.

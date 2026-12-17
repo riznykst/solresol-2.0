@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#040b16">
+  <meta name="description" content="Solresol 2.0 — музыкальный интерфейс корабля: нотная панель, Web Audio и MIDI.">
+  <title>Solresol 2.0 — корабельный музыкальный интерфейс</title>
+  <link rel="icon" href="favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body data-playing="false">
+  <div class="backdrop" aria-hidden="true"></div>
+
+  <div class="app-shell">
+    <header class="hero">
+      <a class="brand" href="/" aria-label="Solresol 2.0 — обновить страницу">
+        <span class="brand-mark" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i>
+        </span>
+        <span class="brand-copy">
+          <span class="brand-kicker">Musical ship interface</span>
+          <span class="brand-title">SOLRESOL <em>2.0</em></span>
+        </span>
+      </a>
+
+      <div class="hero-meta">
+        <span class="status-pill"><i></i> Локальная консоль</span>
+        <span class="hero-tech">SMF 1.0 · 480 PPQN</span>
+      </div>
+    </header>
+
+    <main class="layout">
+      <section class="panel sequence-panel" aria-labelledby="sequenceTitle">
+        <div class="panel-top">
+          <div>
+            <p class="eyebrow">Transmission buffer</p>
+            <h2 id="sequenceTitle">Последовательность</h2>
+          </div>
+          <div class="sequence-stats" aria-label="Параметры последовательности">
+            <span><strong id="noteCount">0</strong> <span id="noteUnit">нот</span></span>
+            <span><strong id="restCount">0</strong> <span id="restUnit">пауз</span></span>
+            <span><strong id="durationLabel">0,0</strong> с</span>
+          </div>
+        </div>
+
+        <div class="transport">
+          <button id="playBtn" class="btn btn-primary" type="button" disabled>
+            <span aria-hidden="true">▶</span> Запустить
+          </button>
+          <button id="stopBtn" class="btn btn-secondary" type="button" disabled>
+            <span aria-hidden="true">■</span> Стоп
+          </button>
+          <span class="transport-spacer" aria-hidden="true"></span>
+          <button id="demoBtn" class="btn btn-quiet" type="button">Демо</button>
+          <button id="clearBtn" class="btn btn-quiet" type="button" disabled>Очистить</button>
+          <button id="exportBtn" class="btn btn-outline" type="button" disabled>
+            <span aria-hidden="true">⤓</span> .mid
+          </button>
+        </div>
+
+        <div class="sequence-view" id="sequenceView">
+          <div class="empty-sequence" id="emptySequence">
+            <span class="empty-mark" aria-hidden="true">✦</span>
+            <strong>Буфер пуст</strong>
+            <span>Нажмите на символ в нотной панели или загрузите .mid.</span>
+          </div>
+          <div class="token-list" id="tokenList" role="list" aria-live="off"></div>
+        </div>
+
+        <div class="progress-area">
+          <div class="progress-track" aria-hidden="true"><span id="progressFill"></span></div>
+          <div class="progress-caption">
+            <span id="nowPlaying" role="status" aria-live="polite">Загрузка…</span>
+            <span id="progressPercent">0%</span>
+          </div>
+        </div>
+
+        <div class="controls-row">
+          <label class="field tempo-field">
+            <span class="field-label">Темп <output id="tempoValue">120</output> BPM</span>
+            <input id="tempoSlider" type="range" min="20" max="400" step="1" value="120" aria-label="Темп в BPM">
+          </label>
+          <label class="field chord-field">
+            <span class="field-label">Аккорд</span>
+            <span class="select-wrap">
+              <select id="chordSelect" aria-label="Режим аккорда"></select>
+            </span>
+          </label>
+        </div>
+      </section>
+
+      <section class="panel pad-panel" aria-labelledby="padTitle">
+        <div class="panel-top">
+          <div>
+            <p class="eyebrow">35 symbols · 7 notes × 5 durations</p>
+            <h2 id="padTitle">Нотная панель</h2>
+          </div>
+          <button id="restBtn" class="btn btn-small btn-outline" type="button">＋ Пауза</button>
+        </div>
+        <p class="panel-hint">Клик добавляет символ в буфер и сразу проигрывает его.</p>
+        <div id="pad" class="pad" role="group" aria-label="35 символов Solresol 2.0">
+          <span class="pad-loading">Загрузка символов…</span>
+        </div>
+      </section>
+
+      <section class="panel upload-panel" aria-labelledby="uploadTitle">
+        <div class="panel-top">
+          <div>
+            <p class="eyebrow">Inbound signal</p>
+            <h2 id="uploadTitle">Загрузить .mid</h2>
+          </div>
+          <span class="mini-badge">SMF 0 / 1</span>
+        </div>
+
+        <div id="dropZone" class="drop-zone" role="button" tabindex="0" aria-label="Загрузить MIDI-файл">
+          <input id="fileInput" type="file" accept=".mid,.midi,audio/midi,audio/x-midi" hidden>
+          <svg class="drop-glyph" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 16V4m0 0L7 9m5-5 5 5M5 20h14"/>
+          </svg>
+          <span class="drop-copy">
+            <strong>Перетащите .mid</strong>
+            <span>или выберите файл на диске</span>
+          </span>
+          <span class="drop-meta">до 5 МБ · разбор локально</span>
+        </div>
+
+        <div id="uploadStatus" class="upload-status" role="status" aria-live="polite" hidden></div>
+        <div id="importMeta" class="import-meta" hidden></div>
+      </section>
+
+      <section class="panel commands-panel" id="commandsPanel" aria-labelledby="commandsTitle" hidden>
+        <div class="panel-top">
+          <div>
+            <p class="eyebrow">Decoded signal</p>
+            <h2 id="commandsTitle">Команды из файла</h2>
+          </div>
+          <span id="commandCount" class="mini-badge">0</span>
+        </div>
+        <ol id="commandList" class="command-list"></ol>
+      </section>
+    </main>
+
+    <footer class="footer">
+      <span>7 нот × 5 длительностей = 35 символов</span>
+      <span aria-hidden="true">·</span>
+      <span>Web Audio</span>
+      <span aria-hidden="true">·</span>
+      <span>без внешних зависимостей</span>
+    </footer>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <noscript>
+    <div class="noscript">Для работы плеера нужен JavaScript.</div>
+  </noscript>
+  <script src="app.js"></script>
+</body>
+</html>

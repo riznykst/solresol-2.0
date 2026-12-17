@@ -1,0 +1,16 @@
+# Render Blueprint: free HTTPS web service with auto-deploy on push to main.
+# https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: solresol-ship-console
+    runtime: python
+    plan: free
+    region: frankfurt
+    branch: main
+    buildCommand: python -m pip install --disable-pip-version-check -r requirements.txt
+    startCommand: python web_player.py
+    healthCheckPath: /api/health
+    autoDeployTrigger: commit
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.2"
