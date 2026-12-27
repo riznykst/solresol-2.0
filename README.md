@@ -2,6 +2,10 @@
 
 [![tests](https://github.com/riznykst/solresol-2.0/actions/workflows/tests.yml/badge.svg)](https://github.com/riznykst/solresol-2.0/actions/workflows/tests.yml)
 
+**▶ Live demo: https://solresol-2-0.onrender.com**
+
+*Note: the free Render instance may take 30–60 seconds to wake up.*
+
 > *What if a starship listened not to code, but to melody?*
 
 **Solresol 2.0** is a zero-dependency prototype of a musical ship-command
